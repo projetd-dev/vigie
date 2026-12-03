@@ -1,0 +1,21 @@
+{
+  "_note": "Reconstituée à la main d'après la sortie d'une vraie recherche (15 premières offres, gl=fr). À remplacer par la réponse brute nettoyée.",
+  "search_information": { "query_displayed": "Pixel 10a", "total_results": 127 },
+  "shopping_results": [
+    { "position": 1, "title": "Google Pixel 10a", "product_id": "6513511726591212766", "source": "Orange Mobile", "price": "67,99 €/mois x 24", "extracted_price": 67.99, "tag": "PROMOTION", "extensions": ["PROMOTION"] },
+    { "position": 2, "title": "Google Pixel 10a", "product_id": "6513511726591212766", "source": "Orange Mobile", "price": "429,00 €", "extracted_price": 429 },
+    { "position": 3, "title": "Google Pixel 10a", "product_id": "6513511726591212766", "source": "Orange Mobile", "price": "429,00 €", "extracted_price": 429 },
+    { "position": 4, "title": "Google Pixel 10a", "product_id": "6513511726591212766", "source": "Google Store", "price": "749,00 €", "extracted_price": 749 },
+    { "position": 5, "title": "Google Pixel 10a", "product_id": "6513511726591212766", "source": "Phoneclick.be", "price": "519,95 €", "extracted_price": 519.95 },
+    { "position": 6, "title": "Google Pixel 10a - 128 Go - Obsidienne - Débloqué", "product_id": "2872899100067188475", "source": "Reebelo.fr", "price": "420,99 €", "extracted_price": 420.99 },
+    { "position": 7, "title": "Google Pixel 10a 128 Go - Bleu - Débloqué", "product_id": "4707589708214632714", "source": "Back Market", "price": "449,00 €", "extracted_price": 449 },
+    { "position": 8, "title": "Google Pixel 10A 5G 128 Go (8 Go RAM) Obsidienne", "product_id": "15223822678704320105", "source": "easyshop.com", "price": "458,99 €", "extracted_price": 458.99 },
+    { "position": 9, "title": "Google Pixel 10a 6.3\" 8GB/128GB Obsidian Brand New And Sealed.", "product_id": "4648198702001337854", "source": "ubuy.fr", "price": "511,00 €", "extracted_price": 511 },
+    { "position": 10, "title": "Google Pixel 10a – Sept Ans de mises à Jour et de Nouvelles fonctionnalités", "product_id": "8579023991367177106", "source": "Amazon.fr", "price": "429,00 €", "extracted_price": 429 },
+    { "position": 11, "title": "Google Pixel 10a | 256 GB | Dual-SIM | Obsidienne |", "product_id": "7582899466254350215", "source": "refurbed.fr", "price": "574,99 €", "extracted_price": 574.99, "tag": "PROMOTION", "extensions": ["PROMOTION"] },
+    { "position": 12, "title": "Google Pixel 10a - 7 years of Pixel Drops, 128GB + Pixel 10a Case", "product_id": "733527308531699422", "source": "ubuy.fr", "price": "436,00 €", "extracted_price": 436 },
+    { "position": 13, "title": "Google Pixel 10a 128 GB Dual-SIM Obsidienne", "product_id": "11333600506615539026", "source": "Dero.fr", "price": "467,25 €", "extracted_price": 467.25 },
+    { "position": 14, "title": "Google Pixel 10a", "product_id": "7166245539364044128", "source": "Valala", "price": "23,90 €", "extracted_price": 23.9 },
+    { "position": 15, "title": "Google Pixel 10A, Garanti avec Facture", "product_id": "10329482887786260510", "source": "Leboncoin", "price": "399,00 €", "extracted_price": 399, "second_hand_condition": "Occasion" }
+  ]
+}

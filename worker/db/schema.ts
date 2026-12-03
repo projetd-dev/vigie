@@ -8,6 +8,8 @@ export const product = sqliteTable("product", {
   // Requête de recherche et identifiant Google Shopping du produit choisi
   query: text("query").notNull(),
   externalId: text("external_id"),
+  // Variante : capacité de stockage (Go) à suivre ; null = toutes les capacités
+  capacityGb: integer("capacity_gb"),
   targetPriceCents: integer("target_price_cents"),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
@@ -53,4 +55,11 @@ export const alert = sqliteTable("alert", {
   priceCents: integer("price_cents"),
   reason: text("reason").notNull(),
   sentAt: integer("sent_at", { mode: "timestamp" }).notNull(),
+});
+
+// Journal des recherches SerpApi, pour respecter le quota gratuit
+export const searchLog = sqliteTable("search_log", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  query: text("query").notNull(),
+  searchedAt: integer("searched_at", { mode: "timestamp" }).notNull(),
 });
