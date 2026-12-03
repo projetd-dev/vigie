@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Container,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
 import { api, ApiError, formatEuros, getToken, setToken, type Candidate, type Product } from "./api";
+import { SearchBox } from "./SearchBox";
 
 export function App() {
   const [token, setTokenState] = useState(getToken());
@@ -10,9 +25,13 @@ export function App() {
   };
 
   return (
-    <main>
-      <h1>Vigie</h1>
-      <p>Suivi de prix et alertes de bonnes affaires.</p>
+    <Container maxWidth="sm" sx={{ py: 3 }}>
+      <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
+        Vigie
+      </Typography>
+      <Typography color="text.secondary" sx={{ mb: 3 }}>
+        Suivi de prix et alertes de bonnes affaires.
+      </Typography>
       {token ? (
         <Products onUnauthorized={logout} onLogout={logout} />
       ) : (
@@ -23,25 +42,26 @@ export function App() {
           }}
         />
       )}
-    </main>
+    </Container>
   );
 }
 
 function TokenForm({ onSubmit }: { onSubmit: (token: string) => void }) {
   const [value, setValue] = useState("");
   return (
-    <form
-      onSubmit={(e) => {
+    <Stack
+      component="form"
+      spacing={2}
+      onSubmit={(e: FormEvent) => {
         e.preventDefault();
         if (value.trim()) onSubmit(value.trim());
       }}
     >
-      <label>
-        Jeton d'accès
-        <input type="password" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" />
-      </label>
-      <button type="submit">Entrer</button>
-    </form>
+      <TextField label="Jeton d'accès" type="password" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" />
+      <Button type="submit" variant="contained">
+        Entrer
+      </Button>
+    </Stack>
   );
 }
 
@@ -81,16 +101,6 @@ function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; on
     }
   };
 
-  const remove = async (id: number) => {
-    setError("");
-    try {
-      await api.remove(id);
-      await reload();
-    } catch (err) {
-      handle(err);
-    }
-  };
-
   const follow = async (c: Candidate, query: string) => {
     setError("");
     try {
@@ -101,128 +111,74 @@ function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; on
     }
   };
 
-  return (
-    <>
-      <Search onFollow={follow} onError={handle} followedIds={new Set((products ?? []).map((p) => p.externalId).filter(Boolean))} />
-
-      <form onSubmit={add} className="form">
-        <h2>Ajouter à la main</h2>
-        <label>
-          Nom
-          <input name="name" required maxLength={100} placeholder="Pixel 10a" />
-        </label>
-        <label>
-          Recherche (facultatif)
-          <input name="query" maxLength={100} placeholder="identique au nom par défaut" />
-        </label>
-        <label>
-          Prix cible en € (facultatif)
-          <input name="targetPrice" inputMode="decimal" placeholder="399,90" />
-        </label>
-        <button type="submit">Ajouter</button>
-      </form>
-
-      {error && <p role="alert" className="erreur">{error}</p>}
-
-      <h2>Produits suivis</h2>
-      {products === null ? (
-        <p className="etat">Chargement…</p>
-      ) : products.length === 0 ? (
-        <p className="etat">Aucun produit pour l'instant.</p>
-      ) : (
-        <ul className="liste">
-          {products.map((p) => (
-            <li key={p.id}>
-              <div>
-                <strong>{p.name}</strong>
-                <div className="etat">
-                  {p.targetPriceCents !== null ? `Cible : ${formatEuros(p.targetPriceCents)}` : "Pas de prix cible"}
-                </div>
-              </div>
-              <button type="button" onClick={() => remove(p.id)} aria-label={`Supprimer ${p.name}`}>
-                Supprimer
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <p>
-        <button type="button" className="lien" onClick={onLogout}>
-          Se déconnecter
-        </button>
-      </p>
-    </>
-  );
-}
-
-function Search({
-  onFollow,
-  onError,
-  followedIds,
-}: {
-  onFollow: (c: Candidate, query: string) => Promise<void>;
-  onError: (e: unknown) => void;
-  followedIds: Set<string | null>;
-}) {
-  const [q, setQ] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState<{ query: string; candidates: Candidate[]; today: number; month: number } | null>(null);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (loading || q.trim().length < 2) return;
-    setLoading(true);
+  const remove = async (id: number) => {
+    setError("");
     try {
-      const r = await api.search(q.trim());
-      setDone({ query: q.trim(), candidates: r.candidates, today: r.searchesToday, month: r.searchesThisMonth });
+      await api.remove(id);
+      await reload();
     } catch (err) {
-      onError(err);
-    } finally {
-      setLoading(false);
+      handle(err);
     }
   };
 
   return (
-    <section>
-      <form onSubmit={submit}>
-        <h2>Rechercher un produit</h2>
-        <label>
-          Nom du produit
-          <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} placeholder="Pixel 10a" />
-        </label>
-        <button type="submit" disabled={loading}>
-          {loading ? "Recherche…" : "Rechercher"}
-        </button>
-      </form>
+    <Stack spacing={3}>
+      <SearchBox
+        followedIds={new Set((products ?? []).map((p) => p.externalId).filter((x): x is string => !!x))}
+        onFollow={follow}
+        onError={handle}
+      />
 
-      {done && (
-        <>
-          <p className="etat">
-            Recherches utilisées : {done.today} aujourd'hui, {done.month} ce mois-ci (limites : 10 et 200).
-          </p>
-          {done.candidates.length === 0 ? (
-            <p className="etat">Aucun résultat neuf pour « {done.query} ».</p>
-          ) : (
-            <ul className="liste">
-              {done.candidates.map((c) => (
-                <li key={c.productId}>
-                  <div>
-                    <strong>{c.title}</strong>
-                    <div className="etat">
-                      dès {formatEuros(c.minPriceCents)} · {c.offers.length} offre(s) :{" "}
-                      {[...new Set(c.offers.map((o) => o.merchant))].join(", ")}
-                    </div>
-                  </div>
-                  <button type="button" disabled={followedIds.has(c.productId)} onClick={() => onFollow(c, done.query)}>
-                    {followedIds.has(c.productId) ? "Suivi" : "Suivre"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </section>
+      {error && <Alert severity="error">{error}</Alert>}
+
+      <Box>
+        <Typography variant="h6" sx={{ mb: 1 }}>
+          Produits suivis
+        </Typography>
+        {products === null ? (
+          <Typography color="text.secondary">Chargement…</Typography>
+        ) : products.length === 0 ? (
+          <Typography color="text.secondary">Aucun produit pour l'instant. Utilisez la recherche ci-dessus.</Typography>
+        ) : (
+          <Stack spacing={1}>
+            {products.map((p) => (
+              <Card key={p.id} variant="outlined">
+                <CardContent sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, "&:last-child": { pb: 2 } }}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={{ fontWeight: 600 }}>{p.name}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {p.targetPriceCents !== null ? `Cible : ${formatEuros(p.targetPriceCents)}` : "Pas de prix cible"}
+                    </Typography>
+                  </Box>
+                  <Button color="error" size="small" onClick={() => remove(p.id)} aria-label={`Supprimer ${p.name}`}>
+                    Supprimer
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </Stack>
+        )}
+      </Box>
+
+      <Accordion variant="outlined" disableGutters>
+        <AccordionSummary>Ajouter à la main</AccordionSummary>
+        <AccordionDetails>
+          <Stack component="form" onSubmit={add} spacing={2}>
+            <TextField name="name" label="Nom" required slotProps={{ htmlInput: { maxLength: 100 } }} />
+            <TextField name="query" label="Recherche (facultatif)" slotProps={{ htmlInput: { maxLength: 100 } }} />
+            <TextField name="targetPrice" label="Prix cible en € (facultatif)" placeholder="399,90" slotProps={{ htmlInput: { inputMode: "decimal" } }} />
+            <Button type="submit" variant="contained">
+              Ajouter
+            </Button>
+          </Stack>
+        </AccordionDetails>
+      </Accordion>
+
+      <Box>
+        <Button size="small" onClick={onLogout}>
+          Se déconnecter
+        </Button>
+      </Box>
+    </Stack>
   );
 }

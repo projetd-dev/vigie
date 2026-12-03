@@ -4,6 +4,7 @@ import {
   buildSearchUrl,
   dropPriceOutliers,
   groupCandidates,
+  matchesQuery,
   parseShoppingResults,
   searchShopping,
   SearchError,
@@ -86,5 +87,29 @@ describe("searchShopping", () => {
   it("lève une erreur sur panne SerpApi sans exposer la clé", async () => {
     await expect(searchShopping("x", "SECRET", fake({ error: "Invalid API key." }, 401))).rejects.toThrow(SearchError);
     await expect(searchShopping("x", "SECRET", fake({ error: "Invalid API key." }, 401))).rejects.not.toThrow(/SECRET/);
+  });
+});
+
+describe("matchesQuery", () => {
+  it("ignore casse, accents et espaces dans la référence", () => {
+    expect(matchesQuery("Google Pixel 10a 128 Go", "pixel 10a")).toBe(true);
+    expect(matchesQuery("GOOGLE PIXEL 10 A", "Pixel 10a")).toBe(true);
+    expect(matchesQuery("Téléphone débloqué", "telephone debloque")).toBe(true);
+  });
+  it("refuse les titres sans tous les mots", () => {
+    expect(matchesQuery("Easyfone T6 4G Téléphone Portable Senior", "pixel 10a")).toBe(false);
+    expect(matchesQuery("Google Pixel 9", "pixel 10a")).toBe(false);
+    expect(matchesQuery("Samsung A110a", "pixel 10a")).toBe(false);
+  });
+});
+
+describe("pertinence avant médiane", () => {
+  it("ne perd pas les bons résultats quand des téléphones bon marché dominent la liste", () => {
+    const cheap = Array.from({ length: 8 }, (_, i) => ({
+      title: `Téléphone senior ${i}`, source: `M${i}`, product_id: `${i}`, price: "60 €", extracted_price: 60,
+    }));
+    const pixel = { title: "Google Pixel 10a", source: "Amazon.fr", product_id: "99", price: "429 €", extracted_price: 429 };
+    const offers = parseShoppingResults({ shopping_results: [...cheap, pixel] }, "pixel 10a");
+    expect(offers.map((o) => o.merchant)).toEqual(["Amazon.fr"]);
   });
 });

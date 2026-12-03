@@ -52,8 +52,28 @@ export function buildSearchUrl(query: string, apiKey: string): string {
   return `https://serpapi.com/search.json?${params}`;
 }
 
-/** Transforme la réponse brute en offres propres : neuf uniquement, prix réels (pas de mensualités). */
-export function parseShoppingResults(raw: unknown): Offer[] {
+const normalize = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Vrai si le titre contient tous les mots de la recherche (casse, accents et « 10 a » / « 10a » tolérés). */
+export function matchesQuery(title: string, query: string): boolean {
+  const tokens = normalize(query).split(" ").filter(Boolean);
+  if (tokens.length === 0) return true;
+  const t = normalize(title);
+  const compact = t.replace(/ /g, "");
+  return tokens.every((tok) => new RegExp(`(^| )${tok}`).test(t) || compact.includes(tok));
+}
+
+/**
+ * Transforme la réponse brute en offres propres : neuf uniquement, prix réels (pas de mensualités).
+ * Si `query` est fourni, ne garde que les offres dont le titre correspond (avant le calcul de la médiane).
+ */
+export function parseShoppingResults(raw: unknown, query?: string): Offer[] {
   const results = (raw as { shopping_results?: RawResult[] } | null)?.shopping_results;
   if (!Array.isArray(results)) return [];
 
@@ -69,6 +89,7 @@ export function parseShoppingResults(raw: unknown): Offer[] {
     // Occasion signalée par Google
     if (r.second_hand_condition) continue;
     if (EXCLUDED_MERCHANTS.some((m) => merchant.toLowerCase().includes(m))) continue;
+    if (query && !matchesQuery(title, query)) continue;
 
     offers.push({
       title,
@@ -120,5 +141,5 @@ export async function searchShopping(query: string, apiKey: string, fetchImpl: t
     if (/hasn't returned any results/i.test(data.error)) return [];
     throw new SearchError(data.error);
   }
-  return groupCandidates(parseShoppingResults(data));
+  return groupCandidates(parseShoppingResults(data, query));
 }

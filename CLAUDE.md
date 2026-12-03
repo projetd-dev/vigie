@@ -18,7 +18,7 @@ Je cherche un produit par son nom (« Pixel 10a »), je choisis le bon résultat
 
 ## Stack
 
-- **Interface :** React + Vite + TypeScript (`src/`), PWA.
+- **Interface :** React + Vite + TypeScript (`src/`), **Material UI** (thème clair/sombre selon le système), PWA. Recherche : `Autocomplete` MUI (`src/SearchBox.tsx`), lancée sur Entrée ou sur le bouton uniquement (jamais à chaque frappe : quota SerpApi).
 - **Serveur :** Cloudflare Worker (`worker/`) servant aussi les fichiers statiques (Workers Static Assets, plugin `@cloudflare/vite-plugin`).
 - **Base :** Cloudflare D1 (SQLite) via Drizzle (`worker/db/schema.ts`). Prix en **centimes** (entiers).
 - **Relevés :** cron Workers (`triggers.crons` dans `wrangler.jsonc`, heures en UTC), quelques fois par jour.
@@ -44,7 +44,7 @@ Migrations : Drizzle **génère** le SQL, **Wrangler l'applique**. Ne pas utilis
 ## Sources de prix
 
 - **SerpApi Google Shopping** (`gl=fr`, `hl=fr`) : source principale, un résultat = une offre d'un marchand. Quota gratuit annoncé : 250 recherches/mois (à confirmer ; ne pas gaspiller). L'API « Google Product » est peut-être arrêtée : ne pas en dépendre.
-  - Connecteur : `worker/connectors/serpapi.ts`. Filtres : mensualités (« /mois »), `second_hand_condition`, marchands de reconditionné/occasion (liste `EXCLUDED_MERCHANTS`), prix hors 30 %–300 % de la médiane. Les offres sont regroupées par `product_id` (Google sépare les variantes : un seul `product_id` ne couvre pas tous les marchands).
+  - Connecteur : `worker/connectors/serpapi.ts`. Filtres : pertinence du titre (tous les mots de la recherche, avant la médiane), mensualités (« /mois »), `second_hand_condition`, marchands de reconditionné/occasion (liste `EXCLUDED_MERCHANTS`), prix hors 30 %–300 % de la médiane. Les offres sont regroupées par `product_id` (Google sépare les variantes : un seul `product_id` ne couvre pas tous les marchands).
   - Garde-fou de quota : table `search_log`, 10 recherches/jour et 200/mois max (`worker/lib/quota.ts`). Ne jamais journaliser l'URL SerpApi (elle contient la clé).
   - Fixture de test `tests/fixtures/serpapi-pixel-10a.json` : reconstituée à la main, à remplacer par une réponse réelle nettoyée.
 - **eBay** (API officielle Browse, gratuite) : plus tard.
