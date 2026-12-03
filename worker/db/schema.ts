@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Tous les prix sont en centimes (entiers) pour éviter les erreurs d'arrondi.
 
@@ -25,7 +25,8 @@ export const offer = sqliteTable(
     // Méthode de relevé : "google_shopping" | "ebay" | "page"
     method: text("method").notNull(),
   },
-  (t) => [index("offer_product_idx").on(t.productId)],
+  // Une offre par marchand et par produit (on garde le prix le plus bas du marchand à chaque relevé)
+  (t) => [index("offer_product_idx").on(t.productId), uniqueIndex("offer_product_merchant_uq").on(t.productId, t.merchant)],
 );
 
 export const priceCheck = sqliteTable(
@@ -38,8 +39,10 @@ export const priceCheck = sqliteTable(
     oldPriceCents: integer("old_price_cents"),
     currency: text("currency").notNull().default("EUR"),
     available: integer("available", { mode: "boolean" }),
+    // Marqué « PROMOTION » par le marchand ou l'agrégateur
+    promo: integer("promo", { mode: "boolean" }).notNull().default(false),
     checkedAt: integer("checked_at", { mode: "timestamp" }).notNull(),
-    // "ok" | "error" | "to_verify" (baisse > 60 %)
+    // "ok" | "missing" (offre absente du relevé) | "to_verify" (baisse > 60 %)
     status: text("status").notNull(),
     error: text("error"),
   },
@@ -63,3 +66,19 @@ export const searchLog = sqliteTable("search_log", {
   query: text("query").notNull(),
   searchedAt: integer("searched_at", { mode: "timestamp" }).notNull(),
 });
+
+// Un passage de collecte par produit (cron ou manuel) : sert au suivi des échecs consécutifs
+export const collectRun = sqliteTable(
+  "collect_run",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    productId: integer("product_id").notNull().references(() => product.id, { onDelete: "cascade" }),
+    ranAt: integer("ran_at", { mode: "timestamp" }).notNull(),
+    // "ok" | "error"
+    status: text("status").notNull(),
+    error: text("error"),
+    offersKept: integer("offers_kept").notNull().default(0),
+    trigger: text("trigger").notNull(), // "cron" | "manual"
+  },
+  (t) => [index("collect_run_product_idx").on(t.productId, t.ranAt)],
+);

@@ -8,6 +8,8 @@ export type Offer = {
   productId: string | null;
   priceCents: number;
   oldPriceCents: number | null;
+  /** Lien Google Shopping (https uniquement), pas la page du marchand */
+  link: string | null;
   /** Marqué « PROMOTION » par Google Shopping */
   promo: boolean;
 };
@@ -38,6 +40,7 @@ const EXCLUDED_MERCHANTS = [
 type RawResult = {
   title?: unknown;
   product_id?: unknown;
+  product_link?: unknown;
   source?: unknown;
   price?: unknown;
   extracted_price?: unknown;
@@ -51,9 +54,37 @@ type RawResult = {
 const toCents = (euros: unknown): number | null =>
   typeof euros === "number" && Number.isFinite(euros) && euros > 0 ? Math.round(euros * 100) : null;
 
-export function buildSearchUrl(query: string, apiKey: string): string {
+/** N'accepte que les liens https (le lien est affiché à l'utilisateur). */
+function safeHttpsUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export const SERPAPI_BASE = "https://serpapi.com";
+
+/**
+ * Base d'URL : surchargeable seulement vers localhost (tests locaux avec un faux serveur),
+ * jamais vers un hôte distant (la clé API partirait avec la requête).
+ */
+export function resolveBase(override?: string): string {
+  if (!override) return SERPAPI_BASE;
+  try {
+    const u = new URL(override);
+    if (["localhost", "127.0.0.1"].includes(u.hostname)) return u.origin;
+  } catch {
+    /* ignoré */
+  }
+  return SERPAPI_BASE;
+}
+
+export function buildSearchUrl(query: string, apiKey: string, base: string = SERPAPI_BASE): string {
   const params = new URLSearchParams({ engine: "google_shopping", q: query, gl: "fr", hl: "fr", api_key: apiKey });
-  return `https://serpapi.com/search.json?${params}`;
+  return `${base}/search.json?${params}`;
 }
 
 const STORAGE_SIZES_GB = [32, 64, 128, 256, 512, 1024, 2048];
@@ -123,6 +154,7 @@ export function parseShoppingResults(raw: unknown, query?: string): Offer[] {
       productId: typeof r.product_id === "string" ? r.product_id : null,
       priceCents,
       oldPriceCents: toCents(r.extracted_old_price),
+      link: safeHttpsUrl(r.product_link),
       promo: r.tag === "PROMOTION" || (Array.isArray(r.extensions) && r.extensions.includes("PROMOTION")),
     });
   }
@@ -158,9 +190,14 @@ export function groupCandidates(offers: Offer[]): Candidate[] {
 
 export class SearchError extends Error {}
 
-/** Interroge SerpApi. Ne journalise jamais l'URL (elle contient la clé). */
-export async function searchShopping(query: string, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<Candidate[]> {
-  const res = await fetchImpl(buildSearchUrl(query, apiKey));
+/** Interroge SerpApi et renvoie les offres filtrées. Ne journalise jamais l'URL (elle contient la clé). */
+export async function fetchOffers(
+  query: string,
+  apiKey: string,
+  opts: { fetchImpl?: typeof fetch; baseUrl?: string } = {},
+): Promise<Offer[]> {
+  const { fetchImpl = fetch, baseUrl } = opts;
+  const res = await fetchImpl(buildSearchUrl(query, apiKey, resolveBase(baseUrl)));
   const data = (await res.json().catch(() => null)) as { error?: string } | null;
   if (!res.ok || data === null) throw new SearchError(`SerpApi a répondu ${res.status}.`);
   // « Google hasn't returned any results » n'est pas une panne : simplement aucun résultat
@@ -168,5 +205,9 @@ export async function searchShopping(query: string, apiKey: string, fetchImpl: t
     if (/hasn't returned any results/i.test(data.error)) return [];
     throw new SearchError(data.error);
   }
-  return groupCandidates(parseShoppingResults(data, query));
+  return parseShoppingResults(data, query);
+}
+
+export async function searchShopping(query: string, apiKey: string, opts: { fetchImpl?: typeof fetch; baseUrl?: string } = {}): Promise<Candidate[]> {
+  return groupCandidates(await fetchOffers(query, apiKey, opts));
 }

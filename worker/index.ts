@@ -1,13 +1,16 @@
-import { count, desc, eq, gte } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { searchShopping, SearchError } from "./connectors/serpapi";
-import { product, searchLog } from "./db/schema";
+import { collectRun, offer, priceCheck, product } from "./db/schema";
 import { isAuthorized } from "./lib/auth";
-import { quotaExceeded } from "./lib/quota";
+import { collectAll, collectProduct } from "./lib/collect";
+import { dailyMinSeries, dailySeriesByMerchant } from "./lib/history";
+import { reserveSearch } from "./lib/searchBudget";
 import { parseProductInput, parseSearchQuery } from "./lib/validation";
 
 // API_TOKEN est un secret (fichier .dev.vars en local, `wrangler secret put` en production)
-type AppEnv = Env & { API_TOKEN?: string; SERPAPI_KEY?: string };
+// SERPAPI_BASE_URL : surcharge de test, acceptée seulement vers localhost (voir resolveBase)
+type AppEnv = Env & { API_TOKEN?: string; SERPAPI_KEY?: string; SERPAPI_BASE_URL?: string };
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 
@@ -51,25 +54,60 @@ export default {
       if (!q.ok) return json({ error: q.error }, 400);
       if (!env.SERPAPI_KEY) return json({ error: "SERPAPI_KEY non configurée sur le serveur." }, 503);
 
-      const now = new Date();
-      const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-      const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-      const [[day], [month]] = await Promise.all([
-        db.select({ n: count() }).from(searchLog).where(gte(searchLog.searchedAt, startOfDay)),
-        db.select({ n: count() }).from(searchLog).where(gte(searchLog.searchedAt, startOfMonth)),
-      ]);
-      const blocked = quotaExceeded({ day: day?.n ?? 0, month: month?.n ?? 0 });
-      if (blocked) return json({ error: blocked }, 429);
-
-      // On journalise avant l'appel : une recherche échouée a pu consommer du quota
-      await db.insert(searchLog).values({ query: q.value, searchedAt: now });
+      const budget = await reserveSearch(db, q.value);
+      if ("error" in budget) return json({ error: budget.error }, 429);
       try {
-        const candidates = await searchShopping(q.value, env.SERPAPI_KEY);
-        return json({ candidates, searchesToday: (day?.n ?? 0) + 1, searchesThisMonth: (month?.n ?? 0) + 1 });
+        const candidates = await searchShopping(q.value, env.SERPAPI_KEY, { baseUrl: env.SERPAPI_BASE_URL });
+        return json({ candidates, searchesToday: budget.day, searchesThisMonth: budget.month });
       } catch (e) {
         const message = e instanceof SearchError ? e.message : "Recherche impossible.";
         return json({ error: message }, 502);
       }
+    }
+
+    const collectMatch = /^\/api\/products\/(\d+)\/collect$/.exec(pathname);
+    if (collectMatch && request.method === "POST") {
+      if (!env.SERPAPI_KEY) return json({ error: "SERPAPI_KEY non configurée sur le serveur." }, 503);
+      const [p] = await db.select().from(product).where(eq(product.id, Number(collectMatch[1])));
+      if (!p) return json({ error: "Produit introuvable." }, 404);
+      const r = await collectProduct(db, p, { apiKey: env.SERPAPI_KEY, baseUrl: env.SERPAPI_BASE_URL, trigger: "manual" });
+      return r.ok ? json(r) : json({ error: r.error }, r.quota ? 429 : 502);
+    }
+
+    const historyMatch = /^\/api\/products\/(\d+)\/history$/.exec(pathname);
+    if (historyMatch && request.method === "GET") {
+      const id = Number(historyMatch[1]);
+      const [p] = await db.select().from(product).where(eq(product.id, id));
+      if (!p) return json({ error: "Produit introuvable." }, 404);
+
+      const offers = await db.select().from(offer).where(eq(offer.productId, id));
+      const checks = offers.length
+        ? await db
+            .select({
+              offerId: priceCheck.offerId,
+              priceCents: priceCheck.priceCents,
+              oldPriceCents: priceCheck.oldPriceCents,
+              promo: priceCheck.promo,
+              available: priceCheck.available,
+              status: priceCheck.status,
+              checkedAt: priceCheck.checkedAt,
+            })
+            .from(priceCheck)
+            .where(inArray(priceCheck.offerId, offers.map((o) => o.id)))
+            .orderBy(asc(priceCheck.checkedAt), asc(priceCheck.id))
+        : [];
+      const nameOf = new Map(offers.map((o) => [o.id, o.merchant]));
+      const points = checks.map((c) => ({ ...c, merchant: nameOf.get(c.offerId) ?? "?" }));
+      const runs = await db.select().from(collectRun).where(eq(collectRun.productId, id)).orderBy(desc(collectRun.ranAt), desc(collectRun.id)).limit(5);
+
+      return json({
+        product: p,
+        offers: offers
+          .map((o) => ({ id: o.id, merchant: o.merchant, url: o.url, latest: points.filter((c) => c.offerId === o.id).at(-1) ?? null }))
+          .sort((a, b) => (a.latest?.priceCents ?? Infinity) - (b.latest?.priceCents ?? Infinity)),
+        series: { min: dailyMinSeries(points), byMerchant: dailySeriesByMerchant(points) },
+        runs,
+      });
     }
 
     const match = /^\/api\/products\/(\d+)$/.exec(pathname);
@@ -81,7 +119,8 @@ export default {
     return json({ error: "Introuvable." }, 404);
   },
 
-  async scheduled(_controller, _env, _ctx) {
-    // Étape 3 : relevés planifiés. Rien à faire pour l'instant.
+  async scheduled(_controller, env, ctx) {
+    if (!env.SERPAPI_KEY) return; // pas de clé : rien à relever
+    ctx.waitUntil(collectAll(drizzle(env.DB), { apiKey: env.SERPAPI_KEY, baseUrl: env.SERPAPI_BASE_URL, trigger: "cron" }));
   },
 } satisfies ExportedHandler<AppEnv>;

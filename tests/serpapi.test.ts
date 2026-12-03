@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import fixture from "./fixtures/serpapi-pixel-10a.json";
 import {
   buildSearchUrl,
+  resolveBase,
   dropPriceOutliers,
   extractCapacityGb,
   filterByCapacity,
@@ -80,15 +81,15 @@ describe("searchShopping", () => {
   const fake = (body: unknown, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 
   it("renvoie les candidats", async () => {
-    const c = await searchShopping("pixel 10a", "K", fake(fixture));
+    const c = await searchShopping("pixel 10a", "K", { fetchImpl: fake(fixture) });
     expect(c.length).toBeGreaterThan(0);
   });
   it("traite « aucun résultat » comme une liste vide", async () => {
-    expect(await searchShopping("zzzz", "K", fake({ error: "Google hasn't returned any results for this query." }))).toEqual([]);
+    expect(await searchShopping("zzzz", "K", { fetchImpl: fake({ error: "Google hasn't returned any results for this query." }) })).toEqual([]);
   });
   it("lève une erreur sur panne SerpApi sans exposer la clé", async () => {
-    await expect(searchShopping("x", "SECRET", fake({ error: "Invalid API key." }, 401))).rejects.toThrow(SearchError);
-    await expect(searchShopping("x", "SECRET", fake({ error: "Invalid API key." }, 401))).rejects.not.toThrow(/SECRET/);
+    await expect(searchShopping("x", "SECRET", { fetchImpl: fake({ error: "Invalid API key." }, 401) })).rejects.toThrow(SearchError);
+    await expect(searchShopping("x", "SECRET", { fetchImpl: fake({ error: "Invalid API key." }, 401) })).rejects.not.toThrow(/SECRET/);
   });
 });
 
@@ -145,5 +146,14 @@ describe("filterByCapacity", () => {
     const c = groupCandidates(offers);
     expect(c.find((x) => x.productId === "15223822678704320105")?.capacityGb).toBe(128);
     expect(c.find((x) => x.productId === "6513511726591212766")?.capacityGb).toBeNull();
+  });
+});
+
+describe("resolveBase", () => {
+  it("n'autorise que localhost comme surcharge", () => {
+    expect(resolveBase()).toBe("https://serpapi.com");
+    expect(resolveBase("http://localhost:9999")).toBe("http://localhost:9999");
+    expect(resolveBase("https://evil.example")).toBe("https://serpapi.com");
+    expect(resolveBase("pas une url")).toBe("https://serpapi.com");
   });
 });

@@ -13,6 +13,24 @@ export type Offer = { title: string; merchant: string; priceCents: number; oldPr
 export type Candidate = { productId: string; title: string; capacityGb: number | null; offers: Offer[]; minPriceCents: number };
 export type SearchResponse = { candidates: Candidate[]; searchesToday: number; searchesThisMonth: number };
 
+export type SeriesPoint = { day: string; priceCents: number };
+export type Latest = {
+  priceCents: number | null;
+  oldPriceCents: number | null;
+  promo: boolean;
+  available: boolean | null;
+  status: "ok" | "missing" | "to_verify";
+  checkedAt: string;
+};
+export type HistoryOffer = { id: number; merchant: string; url: string; latest: Latest | null };
+export type Run = { id: number; ranAt: string; status: "ok" | "error"; error: string | null; offersKept: number; trigger: string };
+export type History = {
+  product: Product;
+  offers: HistoryOffer[];
+  series: { min: SeriesPoint[]; byMerchant: Record<string, SeriesPoint[]> };
+  runs: Run[];
+};
+
 const TOKEN_KEY = "vigie.token";
 
 export function getToken(): string {
@@ -56,6 +74,8 @@ export const api = {
   search: (q: string) => request<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}`),
   add: (input: { name: string; query?: string; targetPrice?: string; externalId?: string; capacityGb?: number | null }) =>
     request<Product>("/api/products", { method: "POST", body: JSON.stringify(input) }),
+  history: (id: number) => request<History>(`/api/products/${id}/history`),
+  collect: (id: number) => request<{ ok: true; kept: number; suspicious: number }>(`/api/products/${id}/collect`, { method: "POST" }),
   remove: (id: number) => request<{ ok: true }>(`/api/products/${id}`, { method: "DELETE" }),
 };
 

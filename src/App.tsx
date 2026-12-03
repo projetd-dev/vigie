@@ -14,6 +14,7 @@ import {
   Typography,
 } from "@mui/material";
 import { api, ApiError, formatCapacity, formatEuros, getToken, setToken, type Candidate, type Product } from "./api";
+import { ProductDetail } from "./ProductDetail";
 import { SearchBox } from "./SearchBox";
 
 export function App() {
@@ -68,6 +69,7 @@ function TokenForm({ onSubmit }: { onSubmit: (token: string) => void }) {
 function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; onLogout: () => void }) {
   const [products, setProducts] = useState<Product[] | null>(null);
   const [error, setError] = useState("");
+  const [selected, setSelected] = useState<number | null>(null);
 
   const handle = useCallback(
     (e: unknown) => {
@@ -123,6 +125,10 @@ function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; on
     }
   };
 
+  if (selected !== null) {
+    return <ProductDetail productId={selected} onBack={() => setSelected(null)} onUnauthorized={onUnauthorized} />;
+  }
+
   return (
     <Stack spacing={3}>
       <SearchBox
@@ -153,6 +159,9 @@ function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; on
                       {p.targetPriceCents !== null ? `Cible : ${formatEuros(p.targetPriceCents)}` : "Pas de prix cible"}
                     </Typography>
                   </Box>
+                  <Button size="small" onClick={() => setSelected(p.id)} aria-label={`Détails de ${p.name}`}>
+                    Détails
+                  </Button>
                   <Button color="error" size="small" onClick={() => remove(p.id)} aria-label={`Supprimer ${p.name}`}>
                     Supprimer
                   </Button>

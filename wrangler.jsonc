@@ -12,6 +12,6 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Relevés planifiés (UTC) : 3 fois par jour
-  "triggers": { "crons": ["0 7 * * *", "0 13 * * *", "0 19 * * *"] }
+  // Relevés planifiés (UTC) : 1 par jour et par produit (quota SerpApi gratuit : 250 recherches/mois)
+  "triggers": { "crons": ["0 7 * * *"] }
 }
