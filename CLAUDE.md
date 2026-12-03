@@ -53,6 +53,7 @@ Migrations : Drizzle **génère** le SQL, **Wrangler l'applique**. Ne pas utilis
   - Fixture de test `tests/fixtures/serpapi-pixel-10a.json` : reconstituée à la main, à remplacer par une réponse réelle nettoyée.
 - **eBay** (API officielle Browse, gratuite) : plus tard.
 - Pas de scraping direct d'Amazon, Cdiscount, Fnac ni eBay.
+- **Idealo : abandonné** (décision de l'utilisateur). Pas d'API publique de prix (l'API Partner est réservée aux marchands) ; son `robots.txt` interdit les services de prix/historique et les redirections marchands, et ses CGU n'ont pas été lues. Ne pas y revenir sans demande explicite.
 - Chaque source est un connecteur isolé : `fetchPrice(offer) -> { prix, devise, disponibilité }`.
 
 ## Règles de collecte (non négociables)
