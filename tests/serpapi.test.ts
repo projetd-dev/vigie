@@ -1,0 +1,90 @@
+import { describe, expect, it, vi } from "vitest";
+import fixture from "./fixtures/serpapi-pixel-10a.json";
+import {
+  buildSearchUrl,
+  dropPriceOutliers,
+  groupCandidates,
+  parseShoppingResults,
+  searchShopping,
+  SearchError,
+} from "../worker/connectors/serpapi";
+
+describe("parseShoppingResults (réponse enregistrée)", () => {
+  const offers = parseShoppingResults(fixture);
+  const merchants = offers.map((o) => o.merchant);
+
+  it("écarte les mensualités", () => {
+    expect(offers.some((o) => o.priceCents === 6799)).toBe(false);
+  });
+  it("écarte reconditionné et occasion", () => {
+    for (const m of ["Back Market", "Reebelo.fr", "refurbed.fr", "Leboncoin"]) expect(merchants).not.toContain(m);
+  });
+  it("écarte les accessoires au prix aberrant", () => {
+    expect(merchants).not.toContain("Valala");
+  });
+  it("garde les offres neuves, prix en centimes", () => {
+    expect(merchants).toContain("Amazon.fr");
+    expect(offers.find((o) => o.merchant === "Amazon.fr")?.priceCents).toBe(42900);
+    expect(offers.find((o) => o.merchant === "Google Store")?.priceCents).toBe(74900);
+  });
+});
+
+describe("parseShoppingResults (cas limites)", () => {
+  it("lit ancien prix et promo", () => {
+    const [o] = parseShoppingResults({
+      shopping_results: [
+        { title: "X", source: "M", product_id: "1", price: "80 €", extracted_price: 80, extracted_old_price: 100, tag: "PROMOTION" },
+      ],
+    });
+    expect(o).toMatchObject({ priceCents: 8000, oldPriceCents: 10000, promo: true });
+  });
+  it("tolère une réponse vide ou invalide", () => {
+    expect(parseShoppingResults(null)).toEqual([]);
+    expect(parseShoppingResults({})).toEqual([]);
+    expect(parseShoppingResults({ shopping_results: [{ title: "x" }] })).toEqual([]);
+  });
+});
+
+describe("dropPriceOutliers", () => {
+  it("ne touche pas aux listes de moins de 3 offres", () => {
+    const o = [{ priceCents: 100 }, { priceCents: 100000 }] as never[];
+    expect(dropPriceOutliers(o)).toHaveLength(2);
+  });
+});
+
+describe("groupCandidates", () => {
+  it("regroupe par fiche produit, le plus d'offres d'abord", () => {
+    const c = groupCandidates(parseShoppingResults(fixture));
+    expect(c[0]?.productId).toBe("6513511726591212766");
+    expect(c[0]?.offers).toHaveLength(4);
+    expect(c[0]?.minPriceCents).toBe(42900);
+    expect(c[0]?.title).toBe("Google Pixel 10a");
+  });
+});
+
+describe("buildSearchUrl", () => {
+  it("cible la France en français et encode la requête", () => {
+    const u = new URL(buildSearchUrl("pixel 10a & co", "K"));
+    expect(u.origin + u.pathname).toBe("https://serpapi.com/search.json");
+    expect(u.searchParams.get("gl")).toBe("fr");
+    expect(u.searchParams.get("hl")).toBe("fr");
+    expect(u.searchParams.get("engine")).toBe("google_shopping");
+    expect(u.searchParams.get("q")).toBe("pixel 10a & co");
+  });
+});
+
+describe("searchShopping", () => {
+  const fake = (body: unknown, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+
+  it("renvoie les candidats", async () => {
+    const c = await searchShopping("pixel 10a", "K", fake(fixture));
+    expect(c.length).toBeGreaterThan(0);
+  });
+  it("traite « aucun résultat » comme une liste vide", async () => {
+    expect(await searchShopping("zzzz", "K", fake({ error: "Google hasn't returned any results for this query." }))).toEqual([]);
+  });
+  it("lève une erreur sur panne SerpApi sans exposer la clé", async () => {
+    await expect(searchShopping("x", "SECRET", fake({ error: "Invalid API key." }, 401))).rejects.toThrow(SearchError);
+    await expect(searchShopping("x", "SECRET", fake({ error: "Invalid API key." }, 401))).rejects.not.toThrow(/SECRET/);
+  });
+});

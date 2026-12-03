@@ -54,3 +54,10 @@ export const alert = sqliteTable("alert", {
   reason: text("reason").notNull(),
   sentAt: integer("sent_at", { mode: "timestamp" }).notNull(),
 });
+
+// Journal des recherches SerpApi, pour respecter le quota gratuit
+export const searchLog = sqliteTable("search_log", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  query: text("query").notNull(),
+  searchedAt: integer("searched_at", { mode: "timestamp" }).notNull(),
+});

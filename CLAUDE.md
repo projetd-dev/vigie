@@ -44,6 +44,9 @@ Migrations : Drizzle **génère** le SQL, **Wrangler l'applique**. Ne pas utilis
 ## Sources de prix
 
 - **SerpApi Google Shopping** (`gl=fr`, `hl=fr`) : source principale, un résultat = une offre d'un marchand. Quota gratuit annoncé : 250 recherches/mois (à confirmer ; ne pas gaspiller). L'API « Google Product » est peut-être arrêtée : ne pas en dépendre.
+  - Connecteur : `worker/connectors/serpapi.ts`. Filtres : mensualités (« /mois »), `second_hand_condition`, marchands de reconditionné/occasion (liste `EXCLUDED_MERCHANTS`), prix hors 30 %–300 % de la médiane. Les offres sont regroupées par `product_id` (Google sépare les variantes : un seul `product_id` ne couvre pas tous les marchands).
+  - Garde-fou de quota : table `search_log`, 10 recherches/jour et 200/mois max (`worker/lib/quota.ts`). Ne jamais journaliser l'URL SerpApi (elle contient la clé).
+  - Fixture de test `tests/fixtures/serpapi-pixel-10a.json` : reconstituée à la main, à remplacer par une réponse réelle nettoyée.
 - **eBay** (API officielle Browse, gratuite) : plus tard.
 - Pas de scraping direct d'Amazon, Cdiscount, Fnac ni eBay.
 - Chaque source est un connecteur isolé : `fetchPrice(offer) -> { prix, devise, disponibilité }`.
@@ -77,8 +80,8 @@ Jugées sur **tout l'historique** (pas seulement 30 jours). Chaque alerte indiqu
 ## Feuille de route
 
 0. ✅ Vérification de la documentation.
-1. 🔄 Socle : projet, D1, Drizzle, page de base. Reste : accès protégé, ajout/liste de produits.
-2. Recherche par nom (SerpApi) + mise en favori.
+1. ✅ Socle : projet, D1, Drizzle, accès par jeton, ajout/liste/suppression de produits.
+2. 🔄 Recherche par nom (SerpApi) + mise en favori : code et tests faits, reste la validation avec une vraie clé.
 3. Relevés planifiés, historique, courbe des prix.
 4. Alertes Discord avec les règles ci-dessus.
 5. PWA mobile (manifeste, service worker, responsive).

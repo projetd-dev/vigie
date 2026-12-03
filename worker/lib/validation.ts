@@ -2,6 +2,8 @@ export type ProductInput = {
   name: string;
   query: string;
   targetPriceCents: number | null;
+  /** Identifiant de fiche Google Shopping (chiffres), quand le produit vient de la recherche */
+  externalId: string | null;
 };
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -32,5 +34,16 @@ export function parseProductInput(body: unknown): Parsed<ProductInput> {
   const target = eurosToCents(raw.targetPrice);
   if (Number.isNaN(target)) return { ok: false, error: "Le prix cible doit être un montant en euros positif." };
 
-  return { ok: true, value: { name, query, targetPriceCents: target } };
+  const ext = typeof raw.externalId === "string" ? raw.externalId.trim() : "";
+  if (ext && !/^\d{1,30}$/.test(ext)) return { ok: false, error: "Identifiant produit invalide." };
+
+  return { ok: true, value: { name, query, targetPriceCents: target, externalId: ext || null } };
+}
+
+/** Valide la requête de recherche saisie (2 à 100 caractères). */
+export function parseSearchQuery(q: string | null): Parsed<string> {
+  const query = (q ?? "").trim().replace(/\s+/g, " ");
+  if (query.length < 2) return { ok: false, error: "Saisissez au moins 2 caractères." };
+  if (query.length > MAX_TEXT) return { ok: false, error: `La recherche est limitée à ${MAX_TEXT} caractères.` };
+  return { ok: true, value: query };
 }

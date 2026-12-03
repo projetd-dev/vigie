@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eurosToCents, parseProductInput } from "../worker/lib/validation";
+import { eurosToCents, parseProductInput, parseSearchQuery } from "../worker/lib/validation";
 
 describe("eurosToCents", () => {
   it("convertit euros et virgule décimale en centimes", () => {
@@ -22,12 +22,12 @@ describe("parseProductInput", () => {
   it("accepte un produit minimal et reprend le nom comme recherche", () => {
     expect(parseProductInput({ name: "  Pixel 10a " })).toEqual({
       ok: true,
-      value: { name: "Pixel 10a", query: "Pixel 10a", targetPriceCents: null },
+      value: { name: "Pixel 10a", query: "Pixel 10a", targetPriceCents: null, externalId: null },
     });
   });
   it("convertit le prix cible", () => {
     const r = parseProductInput({ name: "RTX 5070", query: "rtx 5070 12go", targetPrice: "549,99" });
-    expect(r).toEqual({ ok: true, value: { name: "RTX 5070", query: "rtx 5070 12go", targetPriceCents: 54999 } });
+    expect(r).toEqual({ ok: true, value: { name: "RTX 5070", query: "rtx 5070 12go", targetPriceCents: 54999, externalId: null } });
   });
   it("rejette nom vide, trop long, prix invalide et corps invalide", () => {
     expect(parseProductInput({ name: " " }).ok).toBe(false);
@@ -35,5 +35,18 @@ describe("parseProductInput", () => {
     expect(parseProductInput({ name: "ok", targetPrice: "gratuit" }).ok).toBe(false);
     expect(parseProductInput(null).ok).toBe(false);
     expect(parseProductInput("texte").ok).toBe(false);
+  });
+});
+
+describe("externalId et recherche", () => {
+  it("accepte un identifiant numérique, refuse le reste", () => {
+    expect(parseProductInput({ name: "a", externalId: "6513511726591212766" }).ok).toBe(true);
+    expect(parseProductInput({ name: "a", externalId: "abc; drop" }).ok).toBe(false);
+  });
+  it("valide la requête de recherche", () => {
+    expect(parseSearchQuery("  pixel   10a ")).toEqual({ ok: true, value: "pixel 10a" });
+    expect(parseSearchQuery("a").ok).toBe(false);
+    expect(parseSearchQuery(null).ok).toBe(false);
+    expect(parseSearchQuery("x".repeat(101)).ok).toBe(false);
   });
 });

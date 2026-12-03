@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, ApiError, formatEuros, getToken, setToken, type Product } from "./api";
+import { api, ApiError, formatEuros, getToken, setToken, type Candidate, type Product } from "./api";
 
 export function App() {
   const [token, setTokenState] = useState(getToken());
@@ -91,10 +91,22 @@ function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; on
     }
   };
 
+  const follow = async (c: Candidate, query: string) => {
+    setError("");
+    try {
+      await api.add({ name: c.title.slice(0, 100), query, externalId: c.productId });
+      await reload();
+    } catch (err) {
+      handle(err);
+    }
+  };
+
   return (
     <>
+      <Search onFollow={follow} onError={handle} followedIds={new Set((products ?? []).map((p) => p.externalId).filter(Boolean))} />
+
       <form onSubmit={add} className="form">
-        <h2>Ajouter un produit</h2>
+        <h2>Ajouter à la main</h2>
         <label>
           Nom
           <input name="name" required maxLength={100} placeholder="Pixel 10a" />
@@ -141,5 +153,76 @@ function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; on
         </button>
       </p>
     </>
+  );
+}
+
+function Search({
+  onFollow,
+  onError,
+  followedIds,
+}: {
+  onFollow: (c: Candidate, query: string) => Promise<void>;
+  onError: (e: unknown) => void;
+  followedIds: Set<string | null>;
+}) {
+  const [q, setQ] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [done, setDone] = useState<{ query: string; candidates: Candidate[]; today: number; month: number } | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (loading || q.trim().length < 2) return;
+    setLoading(true);
+    try {
+      const r = await api.search(q.trim());
+      setDone({ query: q.trim(), candidates: r.candidates, today: r.searchesToday, month: r.searchesThisMonth });
+    } catch (err) {
+      onError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section>
+      <form onSubmit={submit}>
+        <h2>Rechercher un produit</h2>
+        <label>
+          Nom du produit
+          <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} placeholder="Pixel 10a" />
+        </label>
+        <button type="submit" disabled={loading}>
+          {loading ? "Recherche…" : "Rechercher"}
+        </button>
+      </form>
+
+      {done && (
+        <>
+          <p className="etat">
+            Recherches utilisées : {done.today} aujourd'hui, {done.month} ce mois-ci (limites : 10 et 200).
+          </p>
+          {done.candidates.length === 0 ? (
+            <p className="etat">Aucun résultat neuf pour « {done.query} ».</p>
+          ) : (
+            <ul className="liste">
+              {done.candidates.map((c) => (
+                <li key={c.productId}>
+                  <div>
+                    <strong>{c.title}</strong>
+                    <div className="etat">
+                      dès {formatEuros(c.minPriceCents)} · {c.offers.length} offre(s) :{" "}
+                      {[...new Set(c.offers.map((o) => o.merchant))].join(", ")}
+                    </div>
+                  </div>
+                  <button type="button" disabled={followedIds.has(c.productId)} onClick={() => onFollow(c, done.query)}>
+                    {followedIds.has(c.productId) ? "Suivi" : "Suivre"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
   );
 }
