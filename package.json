@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Vigie : suivi de prix et alertes de bonnes affaires (usage personnel)",
   "scripts": {
+    "postinstall": "wrangler types",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
