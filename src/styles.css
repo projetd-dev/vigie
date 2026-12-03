@@ -1,4 +1,11 @@
 :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
 body { margin: 0; }
 main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
-.etat { opacity: 0.7; }
+label { display: block; margin: 0.75rem 0; }
+input { display: block; width: 100%; box-sizing: border-box; padding: 0.6rem; margin-top: 0.25rem; font: inherit; }
+button { padding: 0.6rem 1rem; font: inherit; cursor: pointer; }
+.etat { opacity: 0.7; font-size: 0.9rem; }
+.erreur { color: #d33; }
+.liste { list-style: none; padding: 0; }
+.liste li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid #8884; }
+.lien { background: none; border: none; text-decoration: underline; padding: 0; opacity: 0.7; }

@@ -1,0 +1,36 @@
+export type ProductInput = {
+  name: string;
+  query: string;
+  targetPriceCents: number | null;
+};
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const MAX_TEXT = 100;
+const MAX_PRICE_EUROS = 100_000;
+
+/** Convertit un prix saisi en euros (« 399,90 », 399.9, "399") en centimes entiers. */
+export function eurosToCents(input: unknown): number | null {
+  if (input === null || input === undefined || input === "") return null;
+  const n = typeof input === "number" ? input : Number(String(input).trim().replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0 || n > MAX_PRICE_EUROS) return NaN;
+  return Math.round(n * 100);
+}
+
+export function parseProductInput(body: unknown): Parsed<ProductInput> {
+  if (typeof body !== "object" || body === null) return { ok: false, error: "Corps de requête invalide." };
+  const raw = body as Record<string, unknown>;
+
+  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+  if (!name) return { ok: false, error: "Le nom est obligatoire." };
+  if (name.length > MAX_TEXT) return { ok: false, error: `Le nom est limité à ${MAX_TEXT} caractères.` };
+
+  const queryRaw = typeof raw.query === "string" ? raw.query.trim() : "";
+  const query = queryRaw || name;
+  if (query.length > MAX_TEXT) return { ok: false, error: `La recherche est limitée à ${MAX_TEXT} caractères.` };
+
+  const target = eurosToCents(raw.targetPrice);
+  if (Number.isNaN(target)) return { ok: false, error: "Le prix cible doit être un montant en euros positif." };
+
+  return { ok: true, value: { name, query, targetPriceCents: target } };
+}
