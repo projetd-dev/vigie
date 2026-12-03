@@ -149,7 +149,7 @@ function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; on
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 600 }}>{p.name}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {formatCapacity(p.capacityGb)} ·{" "}
+                      {p.capacityGb !== null && !p.name.includes(formatCapacity(p.capacityGb)) ? `${formatCapacity(p.capacityGb)} · ` : ""}
                       {p.targetPriceCents !== null ? `Cible : ${formatEuros(p.targetPriceCents)}` : "Pas de prix cible"}
                     </Typography>
                   </Box>
