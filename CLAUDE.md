@@ -33,7 +33,7 @@ npm test                    # Vitest
 npm run typecheck           # tsc -b
 npm run build               # build de production
 npm run db:generate         # génère le SQL Drizzle dans migrations/ après un changement de schéma
-npm run db:migrate:local    # applique les migrations à la D1 locale
+npm run db:migrate:local    # applique les migrations à la D1 locale (sans confirmation)
 npm run db:migrate:remote   # applique à la D1 de production
 npm run deploy              # build + wrangler deploy
 npm run cf-typegen          # régénère worker-configuration.d.ts après un changement de wrangler.jsonc
