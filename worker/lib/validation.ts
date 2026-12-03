@@ -4,6 +4,8 @@ export type ProductInput = {
   targetPriceCents: number | null;
   /** Identifiant de fiche Google Shopping (chiffres), quand le produit vient de la recherche */
   externalId: string | null;
+  /** Capacité de stockage suivie (Go) ; null = toutes */
+  capacityGb: number | null;
 };
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -37,7 +39,14 @@ export function parseProductInput(body: unknown): Parsed<ProductInput> {
   const ext = typeof raw.externalId === "string" ? raw.externalId.trim() : "";
   if (ext && !/^\d{1,30}$/.test(ext)) return { ok: false, error: "Identifiant produit invalide." };
 
-  return { ok: true, value: { name, query, targetPriceCents: target, externalId: ext || null } };
+  let capacityGb: number | null = null;
+  if (raw.capacityGb !== undefined && raw.capacityGb !== null) {
+    if (typeof raw.capacityGb !== "number" || !Number.isInteger(raw.capacityGb) || raw.capacityGb < 1 || raw.capacityGb > 4096)
+      return { ok: false, error: "Capacité invalide." };
+    capacityGb = raw.capacityGb;
+  }
+
+  return { ok: true, value: { name, query, targetPriceCents: target, externalId: ext || null, capacityGb } };
 }
 
 /** Valide la requête de recherche saisie (2 à 100 caractères). */

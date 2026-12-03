@@ -22,12 +22,12 @@ describe("parseProductInput", () => {
   it("accepte un produit minimal et reprend le nom comme recherche", () => {
     expect(parseProductInput({ name: "  Pixel 10a " })).toEqual({
       ok: true,
-      value: { name: "Pixel 10a", query: "Pixel 10a", targetPriceCents: null, externalId: null },
+      value: { name: "Pixel 10a", query: "Pixel 10a", targetPriceCents: null, externalId: null, capacityGb: null },
     });
   });
   it("convertit le prix cible", () => {
     const r = parseProductInput({ name: "RTX 5070", query: "rtx 5070 12go", targetPrice: "549,99" });
-    expect(r).toEqual({ ok: true, value: { name: "RTX 5070", query: "rtx 5070 12go", targetPriceCents: 54999, externalId: null } });
+    expect(r).toEqual({ ok: true, value: { name: "RTX 5070", query: "rtx 5070 12go", targetPriceCents: 54999, externalId: null, capacityGb: null } });
   });
   it("rejette nom vide, trop long, prix invalide et corps invalide", () => {
     expect(parseProductInput({ name: " " }).ok).toBe(false);
@@ -48,5 +48,15 @@ describe("externalId et recherche", () => {
     expect(parseSearchQuery("a").ok).toBe(false);
     expect(parseSearchQuery(null).ok).toBe(false);
     expect(parseSearchQuery("x".repeat(101)).ok).toBe(false);
+  });
+});
+
+describe("capacité", () => {
+  it("accepte un entier plausible ou rien", () => {
+    expect(parseProductInput({ name: "a", capacityGb: 128 })).toMatchObject({ ok: true, value: { capacityGb: 128 } });
+    expect(parseProductInput({ name: "a", capacityGb: null })).toMatchObject({ ok: true, value: { capacityGb: null } });
+    expect(parseProductInput({ name: "a", capacityGb: "128" }).ok).toBe(false);
+    expect(parseProductInput({ name: "a", capacityGb: 12.5 }).ok).toBe(false);
+    expect(parseProductInput({ name: "a", capacityGb: 99999 }).ok).toBe(false);
   });
 });

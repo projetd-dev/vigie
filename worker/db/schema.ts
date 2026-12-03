@@ -8,6 +8,8 @@ export const product = sqliteTable("product", {
   // Requête de recherche et identifiant Google Shopping du produit choisi
   query: text("query").notNull(),
   externalId: text("external_id"),
+  // Variante : capacité de stockage (Go) à suivre ; null = toutes les capacités
+  capacityGb: integer("capacity_gb"),
   targetPriceCents: integer("target_price_cents"),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),

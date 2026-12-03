@@ -13,7 +13,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { api, ApiError, formatEuros, getToken, setToken, type Candidate, type Product } from "./api";
+import { api, ApiError, formatCapacity, formatEuros, getToken, setToken, type Candidate, type Product } from "./api";
 import { SearchBox } from "./SearchBox";
 
 export function App() {
@@ -101,10 +101,12 @@ function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; on
     }
   };
 
-  const follow = async (c: Candidate, query: string) => {
+  const follow = async (c: Candidate, query: string, capacityGb: number | null) => {
     setError("");
     try {
-      await api.add({ name: c.title.slice(0, 100), query, externalId: c.productId });
+      // Le produit est un modèle (la recherche saisie), pas la ligne choisie : toutes les offres correspondantes seront suivies
+      const name = capacityGb === null ? query : `${query} ${formatCapacity(capacityGb)}`;
+      await api.add({ name: name.slice(0, 100), query, externalId: c.productId, capacityGb });
       await reload();
     } catch (err) {
       handle(err);
@@ -147,6 +149,7 @@ function Products({ onUnauthorized, onLogout }: { onUnauthorized: () => void; on
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 600 }}>{p.name}</Typography>
                     <Typography variant="body2" color="text.secondary">
+                      {formatCapacity(p.capacityGb)} ·{" "}
                       {p.targetPriceCents !== null ? `Cible : ${formatEuros(p.targetPriceCents)}` : "Pas de prix cible"}
                     </Typography>
                   </Box>

@@ -2,6 +2,8 @@
 
 export type Offer = {
   title: string;
+  /** Capacité de stockage détectée dans le titre (Go), null si absente */
+  capacityGb: number | null;
   merchant: string;
   productId: string | null;
   priceCents: number;
@@ -13,6 +15,8 @@ export type Offer = {
 export type Candidate = {
   productId: string;
   title: string;
+  /** Capacité détectée sur au moins une offre du groupe, null si inconnue */
+  capacityGb: number | null;
   offers: Offer[];
   minPriceCents: number;
 };
@@ -50,6 +54,27 @@ const toCents = (euros: unknown): number | null =>
 export function buildSearchUrl(query: string, apiKey: string): string {
   const params = new URLSearchParams({ engine: "google_shopping", q: query, gl: "fr", hl: "fr", api_key: apiKey });
   return `https://serpapi.com/search.json?${params}`;
+}
+
+const STORAGE_SIZES_GB = [32, 64, 128, 256, 512, 1024, 2048];
+
+/**
+ * Extrait la capacité de stockage d'un titre : « 8GB/128GB » → 128, « 1 To » → 1024.
+ * Les valeurs de RAM (≤ 16 Go) et les nombres hors tailles usuelles sont ignorés.
+ */
+export function extractCapacityGb(title: string): number | null {
+  const found: number[] = [];
+  for (const m of title.matchAll(/(\d{1,4})\s?(go|gb|to|tb)\b/gi)) {
+    const n = Number(m[1]) * (/^t/i.test(m[2]!) ? 1024 : 1);
+    if (STORAGE_SIZES_GB.includes(n)) found.push(n);
+  }
+  return found.length ? Math.max(...found) : null;
+}
+
+/** Garde les offres de la capacité demandée. Capacité inconnue dans le titre : écartée (prudence). */
+export function filterByCapacity(offers: Offer[], capacityGb: number | null): Offer[] {
+  if (capacityGb === null) return offers;
+  return offers.filter((o) => o.capacityGb === capacityGb);
 }
 
 const normalize = (s: string) =>
@@ -93,6 +118,7 @@ export function parseShoppingResults(raw: unknown, query?: string): Offer[] {
 
     offers.push({
       title,
+      capacityGb: extractCapacityGb(title),
       merchant,
       productId: typeof r.product_id === "string" ? r.product_id : null,
       priceCents,
@@ -123,6 +149,7 @@ export function groupCandidates(offers: Offer[]): Candidate[] {
       productId,
       // Le titre le plus court est en général le plus propre
       title: list.map((o) => o.title).reduce((a, b) => (b.length < a.length ? b : a)),
+      capacityGb: list.find((o) => o.capacityGb !== null)?.capacityGb ?? null,
       offers: list,
       minPriceCents: Math.min(...list.map((o) => o.priceCents)),
     }))

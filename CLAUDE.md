@@ -45,7 +45,9 @@ Migrations : Drizzle **génère** le SQL, **Wrangler l'applique**. Ne pas utilis
 
 - **SerpApi Google Shopping** (`gl=fr`, `hl=fr`) : source principale, un résultat = une offre d'un marchand. Quota gratuit annoncé : 250 recherches/mois (à confirmer ; ne pas gaspiller). L'API « Google Product » est peut-être arrêtée : ne pas en dépendre.
   - Connecteur : `worker/connectors/serpapi.ts`. Filtres : pertinence du titre (tous les mots de la recherche, avant la médiane), mensualités (« /mois »), `second_hand_condition`, marchands de reconditionné/occasion (liste `EXCLUDED_MERCHANTS`), prix hors 30 %–300 % de la médiane. Les offres sont regroupées par `product_id` (Google sépare les variantes : un seul `product_id` ne couvre pas tous les marchands).
-  - Garde-fou de quota : table `search_log`, 10 recherches/jour et 200/mois max (`worker/lib/quota.ts`). Ne jamais journaliser l'URL SerpApi (elle contient la clé).
+  - **Un produit est un modèle, pas une ligne de résultat** : requête + mots exigés dans le titre + variante facultative (`capacity_gb`, stockage en Go ; null = toutes). À chaque relevé, toutes les offres correspondantes sont gardées, toutes fiches Google confondues ; `product_id` n'est qu'une information. La capacité est extraite du titre (`extractCapacityGb`, RAM ≤ 16 Go ignorée) ; une offre sans capacité lisible est écartée quand une capacité est imposée.
+- Budget SerpApi : 1 relevé = 1 recherche par produit → viser **1 relevé par jour et par produit** (≈ 90/mois pour 3 produits), pas 3.
+- Garde-fou de quota : table `search_log`, 10 recherches/jour et 200/mois max (`worker/lib/quota.ts`). Ne jamais journaliser l'URL SerpApi (elle contient la clé).
   - Fixture de test `tests/fixtures/serpapi-pixel-10a.json` : reconstituée à la main, à remplacer par une réponse réelle nettoyée.
 - **eBay** (API officielle Browse, gratuite) : plus tard.
 - Pas de scraping direct d'Amazon, Cdiscount, Fnac ni eBay.

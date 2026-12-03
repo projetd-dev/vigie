@@ -3,6 +3,8 @@ import fixture from "./fixtures/serpapi-pixel-10a.json";
 import {
   buildSearchUrl,
   dropPriceOutliers,
+  extractCapacityGb,
+  filterByCapacity,
   groupCandidates,
   matchesQuery,
   parseShoppingResults,
@@ -111,5 +113,37 @@ describe("pertinence avant médiane", () => {
     const pixel = { title: "Google Pixel 10a", source: "Amazon.fr", product_id: "99", price: "429 €", extracted_price: 429 };
     const offers = parseShoppingResults({ shopping_results: [...cheap, pixel] }, "pixel 10a");
     expect(offers.map((o) => o.merchant)).toEqual(["Amazon.fr"]);
+  });
+});
+
+describe("extractCapacityGb", () => {
+  it("distingue stockage et RAM", () => {
+    expect(extractCapacityGb("Google Pixel 10a 6.3\" 8GB/128GB Obsidian")).toBe(128);
+    expect(extractCapacityGb("Google Pixel 10A 5G 128 Go (8 Go RAM) Obsidienne")).toBe(128);
+    expect(extractCapacityGb("Pixel 10a | 256 GB | Dual-SIM")).toBe(256);
+    expect(extractCapacityGb("Galaxy S 1 To")).toBe(1024);
+  });
+  it("renvoie null sans capacité de stockage", () => {
+    expect(extractCapacityGb("Google Pixel 10a")).toBeNull();
+    expect(extractCapacityGb("Téléphone 8 Go RAM")).toBeNull();
+    expect(extractCapacityGb("Batterie 5000 mAh 33 Go")).toBeNull();
+  });
+});
+
+describe("filterByCapacity", () => {
+  const offers = parseShoppingResults(fixture);
+  it("ne garde que la capacité demandée et écarte les titres sans capacité", () => {
+    const only128 = filterByCapacity(offers, 128);
+    expect(only128.length).toBeGreaterThan(0);
+    expect(only128.every((o) => o.capacityGb === 128)).toBe(true);
+    expect(only128.map((o) => o.merchant)).not.toContain("Google Store");
+  });
+  it("garde tout si aucune capacité n'est imposée", () => {
+    expect(filterByCapacity(offers, null)).toHaveLength(offers.length);
+  });
+  it("les candidats exposent leur capacité détectée", () => {
+    const c = groupCandidates(offers);
+    expect(c.find((x) => x.productId === "15223822678704320105")?.capacityGb).toBe(128);
+    expect(c.find((x) => x.productId === "6513511726591212766")?.capacityGb).toBeNull();
   });
 });
