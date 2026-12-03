@@ -12,6 +12,7 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Relevés planifiés (UTC) : 1 par jour et par produit (quota SerpApi gratuit : 250 recherches/mois)
-  "triggers": { "crons": ["0 7 * * *"] }
+  // 1 relevé par jour et par produit à 8h (Paris), quota SerpApi gratuit : 250 recherches/mois.
+  // Deux heures UTC pour couvrir été (06:00) et hiver (07:00) ; le Worker filtre sur l'heure de Paris.
+  "triggers": { "crons": ["0 6 * * *", "0 7 * * *"] }
 }

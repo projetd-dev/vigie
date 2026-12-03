@@ -5,6 +5,7 @@ import { collectRun, offer, priceCheck, product } from "./db/schema";
 import { isAuthorized } from "./lib/auth";
 import { collectAll, collectProduct } from "./lib/collect";
 import { dailyMinSeries, dailySeriesByMerchant } from "./lib/history";
+import { isCollectTime } from "./lib/schedule";
 import { reserveSearch } from "./lib/searchBudget";
 import { parseProductInput, parseSearchQuery } from "./lib/validation";
 
@@ -103,8 +104,19 @@ export default {
       return json({
         product: p,
         offers: offers
-          .map((o) => ({ id: o.id, merchant: o.merchant, url: o.url, latest: points.filter((c) => c.offerId === o.id).at(-1) ?? null }))
-          .sort((a, b) => (a.latest?.priceCents ?? Infinity) - (b.latest?.priceCents ?? Infinity)),
+          .map((o) => {
+            const mine = points.filter((c) => c.offerId === o.id);
+            const lastKnown = mine.filter((c) => c.priceCents !== null).at(-1);
+            return {
+              id: o.id,
+              merchant: o.merchant,
+              url: o.url,
+              latest: mine.at(-1) ?? null,
+              // Dernier prix connu : affiché grisé quand l'offre est absente du dernier relevé
+              lastKnown: lastKnown ? { priceCents: lastKnown.priceCents, checkedAt: lastKnown.checkedAt } : null,
+            };
+          })
+          .sort((a, b) => (a.latest?.priceCents ?? a.lastKnown?.priceCents ?? Infinity) - (b.latest?.priceCents ?? b.lastKnown?.priceCents ?? Infinity)),
         series: { min: dailyMinSeries(points), byMerchant: dailySeriesByMerchant(points) },
         runs,
       });
@@ -119,7 +131,9 @@ export default {
     return json({ error: "Introuvable." }, 404);
   },
 
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
+    // Deux crons (06:00 et 07:00 UTC) couvrent l'heure d'été et d'hiver : un seul tombe à 8h à Paris
+    if (!isCollectTime(new Date(controller.scheduledTime))) return;
     if (!env.SERPAPI_KEY) return; // pas de clé : rien à relever
     ctx.waitUntil(collectAll(drizzle(env.DB), { apiKey: env.SERPAPI_KEY, baseUrl: env.SERPAPI_BASE_URL, trigger: "cron" }));
   },

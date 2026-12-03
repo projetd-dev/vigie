@@ -65,6 +65,20 @@ function safeHttpsUrl(value: unknown): string | null {
   }
 }
 
+/**
+ * Forme canonique envoyée à Google : espaces normalisés, minuscules puis majuscule à chaque mot
+ * (« pixel 10a » et « PIXEL 10A » donnent « Pixel 10a »).
+ * Constaté : la casse de la requête modifiait les résultats renvoyés. On envoie donc toujours la même forme.
+ */
+export function canonicalQuery(query: string): string {
+  return query
+    .trim()
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
 export const SERPAPI_BASE = "https://serpapi.com";
 
 /**
@@ -197,7 +211,7 @@ export async function fetchOffers(
   opts: { fetchImpl?: typeof fetch; baseUrl?: string } = {},
 ): Promise<Offer[]> {
   const { fetchImpl = fetch, baseUrl } = opts;
-  const res = await fetchImpl(buildSearchUrl(query, apiKey, resolveBase(baseUrl)));
+  const res = await fetchImpl(buildSearchUrl(canonicalQuery(query), apiKey, resolveBase(baseUrl)));
   const data = (await res.json().catch(() => null)) as { error?: string } | null;
   if (!res.ok || data === null) throw new SearchError(`SerpApi a répondu ${res.status}.`);
   // « Google hasn't returned any results » n'est pas une panne : simplement aucun résultat

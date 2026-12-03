@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import fixture from "./fixtures/serpapi-pixel-10a.json";
 import {
   buildSearchUrl,
+  canonicalQuery,
   resolveBase,
   dropPriceOutliers,
   extractCapacityGb,
@@ -155,5 +156,23 @@ describe("resolveBase", () => {
     expect(resolveBase("http://localhost:9999")).toBe("http://localhost:9999");
     expect(resolveBase("https://evil.example")).toBe("https://serpapi.com");
     expect(resolveBase("pas une url")).toBe("https://serpapi.com");
+  });
+});
+
+describe("canonicalQuery", () => {
+  it("met une majuscule à chaque mot et normalise les espaces", () => {
+    expect(canonicalQuery("pixel 10a")).toBe("Pixel 10a");
+    expect(canonicalQuery("  PIXEL   10A ")).toBe("Pixel 10a");
+    expect(canonicalQuery("rtx 5070 12go")).toBe("Rtx 5070 12go");
+  });
+  it("envoie toujours la même requête à SerpApi quelle que soit la casse saisie", async () => {
+    const seen: string[] = [];
+    const spy = (async (url: string) => {
+      seen.push(new URL(url).searchParams.get("q")!);
+      return new Response(JSON.stringify({ shopping_results: [] }));
+    }) as unknown as typeof fetch;
+    await searchShopping("pixel 10a", "K", { fetchImpl: spy });
+    await searchShopping("PIXEL 10A", "K", { fetchImpl: spy });
+    expect(seen).toEqual(["Pixel 10a", "Pixel 10a"]);
   });
 });
