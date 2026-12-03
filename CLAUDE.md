@@ -71,7 +71,8 @@ Jugées sur **tout l'historique** (pas seulement 30 jours). Chaque alerte indiqu
 
 - Secrets dans `.dev.vars` (local, ignoré par Git) et `wrangler secret put` (production). **Jamais dans Git.** Fournir/mettre à jour `.env.example`.
 - URL saisies : `http(s)` uniquement, jamais vers le réseau local/privé (anti-SSRF).
-- L'API exige une protection d'accès avant toute mise en ligne : Cloudflare Access (code par e-mail) ou à défaut un jeton secret `API_TOKEN`.
+- **Décision :** en production, l'accès est protégé par **Cloudflare Access** (connexion par code e-mail ou Google, activé en un clic sur `workers.dev`). Le jeton `API_TOKEN` ne sert plus qu'au **développement local**, où Access n'existe pas.
+- Le Worker doit **vérifier lui-même** le JWT Access (en-tête `Cf-Access-Jwt-Assertion`, pas le cookie) : clés publiques sur `https://<équipe>.cloudflareaccess.com/cdn-cgi/access/certs`, algorithme RS256, contrôle de l'audience (`POLICY_AUD`) et de `TEAM_DOMAIN`. Doc : https://developers.cloudflare.com/cloudflare-one/identity/authorization-cookie/validating-json/ (bibliothèque `jose` suggérée). Ne jamais laisser l'API ouverte si ni jeton ni JWT valide.
 
 ## Feuille de route
 
